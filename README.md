@@ -1,5 +1,7 @@
 # GuicedEE Fault Tolerance
 
+See [reactive timeout handling](REACTIVE_TIMEOUT.md) for asynchronous completion deadlines, cancellation and Vert.x context behavior.
+
 [![Build](https://github.com/GuicedEE/FaultTolerance/actions/workflows/build.yml/badge.svg)](https://github.com/GuicedEE/FaultTolerance/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/com.guicedee/fault-tolerance)](https://central.sonatype.com/artifact/com.guicedee/fault-tolerance)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue)](https://www.apache.org/licenses/LICENSE-2.0)

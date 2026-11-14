@@ -1,8 +1,6 @@
 package com.guicedee.faulttolerance.implementations;
 
-import com.guicedee.client.utils.ClassLoading;
-
-import com.guicedee.client.IGuiceContext;
+import com.guicedee.client.utils.Discovery;
 import com.guicedee.client.services.lifecycle.IGuicePreStartup;
 import com.guicedee.faulttolerance.FaultToleranceOptions;
 import io.vertx.core.Future;
@@ -33,11 +31,9 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
      */
     @Override
     public List<Future<Boolean>> onStartup() {
-        var scanResult = IGuiceContext.instance().getScanResult();
-        var classes = scanResult.getClassesWithAnnotation(FaultToleranceOptions.class);
-        if (!classes.isEmpty()) {
-            var clazz = ClassLoading.loadClass(classes.getFirst());
-            FaultToleranceOptions annotation = clazz.getAnnotation(FaultToleranceOptions.class);
+        var annotations = Discovery.annotations(FaultToleranceOptions.class);
+        if (!annotations.isEmpty()) {
+            FaultToleranceOptions annotation = annotations.getFirst();
             options = new FaultToleranceOptions() {
                 @Override
                 public Class<? extends java.lang.annotation.Annotation> annotationType() {
