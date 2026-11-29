@@ -25,8 +25,7 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
     /**
      * Creates a new circuit breaker interceptor.
      */
-    public CircuitBreakerInterceptor() {
-    }
+    public CircuitBreakerInterceptor() {}
 
     /**
      * {@inheritDoc}
@@ -38,7 +37,8 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
             return invocation.proceed();
         }
 
-        String key = invocation.getMethod().getDeclaringClass().getName() + "." + invocation.getMethod().getName();
+        String key = invocation.getMethod().getDeclaringClass().getName() + "."
+                + invocation.getMethod().getName();
         CircuitBreakerState state = states.computeIfAbsent(key, k -> new CircuitBreakerState());
 
         double failureRatio = annotation.failureRatio();
@@ -134,7 +134,11 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
      * Internal state machine for a single circuit breaker.
      */
     static class CircuitBreakerState {
-        enum State { CLOSED, OPEN, HALF_OPEN }
+        enum State {
+            CLOSED,
+            OPEN,
+            HALF_OPEN
+        }
 
         volatile State state = State.CLOSED;
         final AtomicInteger totalCalls = new AtomicInteger(0);
@@ -178,4 +182,3 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
         }
     }
 }
-

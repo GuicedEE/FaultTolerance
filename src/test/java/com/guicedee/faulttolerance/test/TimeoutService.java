@@ -16,4 +16,3 @@ public class TimeoutService {
         return "fast";
     }
 }
-

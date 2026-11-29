@@ -12,4 +12,3 @@ public class FallbackService {
         return "fallback-value";
     }
 }
-

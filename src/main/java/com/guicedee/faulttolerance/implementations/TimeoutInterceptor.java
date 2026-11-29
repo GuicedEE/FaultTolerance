@@ -30,8 +30,7 @@ public class TimeoutInterceptor implements MethodInterceptor {
     /**
      * Creates a new timeout interceptor.
      */
-    public TimeoutInterceptor() {
-    }
+    public TimeoutInterceptor() {}
 
     /**
      * {@inheritDoc}
@@ -55,14 +54,18 @@ public class TimeoutInterceptor implements MethodInterceptor {
         if (timeout.isZero() || timeout.isNegative()) throw new IllegalArgumentException("@Timeout must be positive");
 
         Class<?> type = invocation.getMethod().getReturnType();
-        if (type == Uni.class || type == CompletionStage.class || type == CompletableFuture.class || type == io.vertx.core.Future.class) {
+        if (type == Uni.class
+                || type == CompletionStage.class
+                || type == CompletableFuture.class
+                || type == io.vertx.core.Future.class) {
             Context context = Vertx.currentContext();
             Uni<Object> result = Uni.createFrom().deferred(() -> timedInvocation(invocation, timeout));
             if (type == Uni.class) return result;
             CompletableFuture<Object> stage = result.subscribeAsCompletionStage();
-            if (type == io.vertx.core.Future.class) return context == null
-                    ? io.vertx.core.Future.fromCompletionStage(stage)
-                    : io.vertx.core.Future.fromCompletionStage(stage, context);
+            if (type == io.vertx.core.Future.class)
+                return context == null
+                        ? io.vertx.core.Future.fromCompletionStage(stage)
+                        : io.vertx.core.Future.fromCompletionStage(stage, context);
             return stage;
         }
 
@@ -98,8 +101,11 @@ public class TimeoutInterceptor implements MethodInterceptor {
 
     private Uni<Object> timedInvocation(MethodInvocation invocation, Duration timeout) {
         Context context = Vertx.currentContext();
-        Uni<Object> result = Uni.createFrom().deferred(() -> invokeAsync(invocation))
-                .ifNoItem().after(timeout).failWith(() -> timeoutFailure(invocation, timeout));
+        Uni<Object> result = Uni.createFrom()
+                .deferred(() -> invokeAsync(invocation))
+                .ifNoItem()
+                .after(timeout)
+                .failWith(() -> timeoutFailure(invocation, timeout));
         return context == null ? result : result.emitOn(task -> context.runOnContext(ignored -> task.run()));
     }
 
@@ -109,8 +115,10 @@ public class TimeoutInterceptor implements MethodInterceptor {
             Object value = invocation.proceed();
             if (value instanceof Uni<?> uni) return (Uni<Object>) uni;
             if (value instanceof io.vertx.core.Future<?> future) value = future.toCompletionStage();
-            if (value instanceof CompletionStage<?> stage) return Uni.createFrom().completionStage((CompletionStage<Object>) stage);
-            return Uni.createFrom().failure(new IllegalStateException("Async @Timeout returned null or an unsupported value"));
+            if (value instanceof CompletionStage<?> stage)
+                return Uni.createFrom().completionStage((CompletionStage<Object>) stage);
+            return Uni.createFrom()
+                    .failure(new IllegalStateException("Async @Timeout returned null or an unsupported value"));
         } catch (Throwable failure) {
             return Uni.createFrom().failure(failure);
         }
@@ -129,4 +137,3 @@ public class TimeoutInterceptor implements MethodInterceptor {
         return annotation;
     }
 }
-

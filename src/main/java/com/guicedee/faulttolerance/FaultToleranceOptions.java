@@ -66,4 +66,3 @@ public @interface FaultToleranceOptions {
      */
     double circuitBreakerFailureRatio() default 0.5;
 }
-

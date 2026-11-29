@@ -19,8 +19,7 @@ public class FallbackInterceptor implements MethodInterceptor {
     /**
      * Creates a new fallback interceptor.
      */
-    public FallbackInterceptor() {
-    }
+    public FallbackInterceptor() {}
 
     /**
      * {@inheritDoc}
@@ -69,15 +68,19 @@ public class FallbackInterceptor implements MethodInterceptor {
                 fallbackMethod.setAccessible(true);
                 return fallbackMethod.invoke(target);
             } catch (NoSuchMethodException e2) {
-                throw new IllegalStateException("Fallback method '" + fallbackMethodName + "' not found on " + targetClass.getName(), e2);
+                throw new IllegalStateException(
+                        "Fallback method '" + fallbackMethodName + "' not found on " + targetClass.getName(), e2);
             }
         }
     }
 
     @SuppressWarnings("unchecked")
-    private Object invokeFallbackHandler(MethodInvocation invocation, Class<? extends FallbackHandler<?>> handlerClass, Throwable failure) throws Throwable {
+    private Object invokeFallbackHandler(
+            MethodInvocation invocation, Class<? extends FallbackHandler<?>> handlerClass, Throwable failure)
+            throws Throwable {
         try {
-            FallbackHandler<Object> handler = (FallbackHandler<Object>) handlerClass.getDeclaredConstructor().newInstance();
+            FallbackHandler<Object> handler = (FallbackHandler<Object>)
+                    handlerClass.getDeclaredConstructor().newInstance();
             ExecutionContext context = new ExecutionContext() {
                 @Override
                 public Method getMethod() {
@@ -109,4 +112,3 @@ public class FallbackInterceptor implements MethodInterceptor {
         return annotation;
     }
 }
-

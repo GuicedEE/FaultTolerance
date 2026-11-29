@@ -10,4 +10,3 @@ public class AsyncService {
         return CompletableFuture.completedFuture("async-result");
     }
 }
-

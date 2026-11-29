@@ -21,8 +21,7 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
     /**
      * Creates a new fault tolerance pre-startup handler.
      */
-    public FaultTolerancePreStartup() {
-    }
+    public FaultTolerancePreStartup() {}
 
     /**
      * Scans for {@link FaultToleranceOptions} annotations and initializes the configuration.
@@ -42,22 +41,27 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
 
                 @Override
                 public boolean enabled() {
-                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("FT_ENABLED", String.valueOf(annotation.enabled())));
+                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "FT_ENABLED", String.valueOf(annotation.enabled())));
                 }
 
                 @Override
                 public int retryMaxRetries() {
-                    return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("FT_RETRY_MAX_RETRIES", String.valueOf(annotation.retryMaxRetries())));
+                    return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "FT_RETRY_MAX_RETRIES", String.valueOf(annotation.retryMaxRetries())));
                 }
 
                 @Override
                 public long timeoutValue() {
-                    return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("FT_TIMEOUT_VALUE", String.valueOf(annotation.timeoutValue())));
+                    return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "FT_TIMEOUT_VALUE", String.valueOf(annotation.timeoutValue())));
                 }
 
                 @Override
                 public double circuitBreakerFailureRatio() {
-                    return Double.parseDouble(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("FT_CIRCUIT_BREAKER_FAILURE_RATIO", String.valueOf(annotation.circuitBreakerFailureRatio())));
+                    return Double.parseDouble(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "FT_CIRCUIT_BREAKER_FAILURE_RATIO",
+                            String.valueOf(annotation.circuitBreakerFailureRatio())));
                 }
             };
         }
@@ -85,7 +89,8 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
         if (options != null) {
             return options.enabled();
         }
-        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("FT_ENABLED", "true"));
+        return Boolean.parseBoolean(
+                com.guicedee.client.Environment.getSystemPropertyOrEnvironment("FT_ENABLED", "true"));
     }
 
     /**
@@ -98,4 +103,3 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
         return Integer.MIN_VALUE + 45;
     }
 }
-

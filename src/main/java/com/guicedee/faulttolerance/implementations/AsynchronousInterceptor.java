@@ -24,8 +24,7 @@ public class AsynchronousInterceptor implements MethodInterceptor {
     /**
      * Creates a new asynchronous interceptor.
      */
-    public AsynchronousInterceptor() {
-    }
+    public AsynchronousInterceptor() {}
 
     /**
      * {@inheritDoc}
@@ -39,19 +38,23 @@ public class AsynchronousInterceptor implements MethodInterceptor {
 
         Class<?> returnType = invocation.getMethod().getReturnType();
 
-        if (CompletionStage.class.isAssignableFrom(returnType) || CompletableFuture.class.isAssignableFrom(returnType)) {
-            return CompletableFuture.supplyAsync(() -> {
-                try {
-                    return invocation.proceed();
-                } catch (Throwable t) {
-                    throw new java.util.concurrent.CompletionException(t);
-                }
-            }, executor).thenCompose(result -> {
-                if (result instanceof CompletionStage<?> cs) {
-                    return (CompletionStage<Object>) cs;
-                }
-                return CompletableFuture.completedFuture(result);
-            });
+        if (CompletionStage.class.isAssignableFrom(returnType)
+                || CompletableFuture.class.isAssignableFrom(returnType)) {
+            return CompletableFuture.supplyAsync(
+                            () -> {
+                                try {
+                                    return invocation.proceed();
+                                } catch (Throwable t) {
+                                    throw new java.util.concurrent.CompletionException(t);
+                                }
+                            },
+                            executor)
+                    .thenCompose(result -> {
+                        if (result instanceof CompletionStage<?> cs) {
+                            return (CompletionStage<Object>) cs;
+                        }
+                        return CompletableFuture.completedFuture(result);
+                    });
         }
 
         if (Future.class.isAssignableFrom(returnType)) {
@@ -72,13 +75,15 @@ public class AsynchronousInterceptor implements MethodInterceptor {
         }
 
         // For non-Future return types, just run async and return a Future
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                return invocation.proceed();
-            } catch (Throwable t) {
-                throw new java.util.concurrent.CompletionException(t);
-            }
-        }, executor);
+        return CompletableFuture.supplyAsync(
+                () -> {
+                    try {
+                        return invocation.proceed();
+                    } catch (Throwable t) {
+                        throw new java.util.concurrent.CompletionException(t);
+                    }
+                },
+                executor);
     }
 
     private Asynchronous getAnnotation(MethodInvocation invocation) {
@@ -90,4 +95,3 @@ public class AsynchronousInterceptor implements MethodInterceptor {
         return annotation;
     }
 }
-

@@ -32,8 +32,7 @@ public class RetryInterceptor implements MethodInterceptor {
     /**
      * Creates a new retry interceptor.
      */
-    public RetryInterceptor() {
-    }
+    public RetryInterceptor() {}
 
     /**
      * {@inheritDoc}
@@ -53,28 +52,35 @@ public class RetryInterceptor implements MethodInterceptor {
         Policy policy = new Policy(annotation);
         if (async) {
             Context context = Vertx.currentContext();
-            Uni<Object> result = Uni.createFrom().deferred(() ->
-                    retryAsync(invocation, policy, Vertx.currentContext()));
+            Uni<Object> result =
+                    Uni.createFrom().deferred(() -> retryAsync(invocation, policy, Vertx.currentContext()));
             if (type == Uni.class) return result;
             var stage = result.subscribeAsCompletionStage();
-            if (type == Future.class) return context == null
-                    ? Future.fromCompletionStage(stage)
-                    : Future.fromCompletionStage(stage, context);
+            if (type == Future.class)
+                return context == null ? Future.fromCompletionStage(stage) : Future.fromCompletionStage(stage, context);
             return stage;
         }
         // A synchronous signature must preserve its synchronous contract. Never wait on an event loop.
         long start = System.nanoTime();
         for (long retry = 0; ; retry++) {
-            try { return invocation.proceed(); }
-            catch (Throwable failure) {
+            try {
+                return invocation.proceed();
+            } catch (Throwable failure) {
                 long delay = policy.nextDelay(failure, start, retry);
                 if (delay < 0) throw failure;
                 if (Context.isOnEventLoopThread()) {
-                    throw new IllegalStateException("Synchronous @Retry cannot retry on an event loop; return Uni, Future or CompletionStage", failure);
+                    throw new IllegalStateException(
+                            "Synchronous @Retry cannot retry on an event loop; return Uni, Future or CompletionStage",
+                            failure);
                 }
                 if (delay > 0) {
-                    Uni.createFrom().voidItem().onItem().delayIt()
-                            .by(Duration.ofNanos(delay)).await().indefinitely();
+                    Uni.createFrom()
+                            .voidItem()
+                            .onItem()
+                            .delayIt()
+                            .by(Duration.ofNanos(delay))
+                            .await()
+                            .indefinitely();
                     if (policy.expired(start)) throw failure;
                 }
             }
@@ -89,11 +95,12 @@ public class RetryInterceptor implements MethodInterceptor {
         Throwable[] lastFailure = {null};
         Uni<Object> operation = Uni.createFrom().deferred(() -> {
             if (lastFailure[0] == null) return invokeAsync(invocation);
-            Uni<Void> timer = Uni.createFrom().voidItem().onItem().delayIt()
-                    .by(Duration.ofNanos(Math.max(1, nextDelay[0])));
+            Uni<Void> timer =
+                    Uni.createFrom().voidItem().onItem().delayIt().by(Duration.ofNanos(Math.max(1, nextDelay[0])));
             if (context != null) timer = timer.emitOn(task -> context.runOnContext(ignored -> task.run()));
-            return timer.onItem().transformToUni(ignored -> policy.expired(start)
-                    ? Uni.createFrom().failure(lastFailure[0]) : invokeAsync(invocation));
+            return timer.onItem()
+                    .transformToUni(ignored ->
+                            policy.expired(start) ? Uni.createFrom().failure(lastFailure[0]) : invokeAsync(invocation));
         });
         return operation.onFailure().retry().until(failure -> {
             nextDelay[0] = policy.nextDelay(failure, start, retries[0]);
@@ -112,7 +119,8 @@ public class RetryInterceptor implements MethodInterceptor {
             if (value instanceof Future<?> future) value = future.toCompletionStage();
             if (value instanceof CompletionStage<?> stage)
                 return Uni.createFrom().completionStage((CompletionStage<Object>) stage);
-            return Uni.createFrom().failure(new IllegalStateException("Async @Retry returned null or an unsupported value"));
+            return Uni.createFrom()
+                    .failure(new IllegalStateException("Async @Retry returned null or an unsupported value"));
         } catch (Throwable failure) {
             return Uni.createFrom().failure(failure);
         }
@@ -121,22 +129,42 @@ public class RetryInterceptor implements MethodInterceptor {
     private static final class Policy {
         final Retry annotation;
         final long retries, delay, jitter, duration;
+
         Policy(Retry annotation) {
             this.annotation = annotation;
             FaultToleranceOptions options = FaultTolerancePreStartup.getOptions();
-            retries = annotation.maxRetries() == 3 && options != null ? options.retryMaxRetries() : annotation.maxRetries();
-            delay = annotation.delayUnit().getDuration().multipliedBy(annotation.delay()).toNanos();
-            jitter = annotation.jitterDelayUnit().getDuration().multipliedBy(annotation.jitter()).toNanos();
-            duration = annotation.durationUnit().getDuration().multipliedBy(annotation.maxDuration()).toNanos();
+            retries = annotation.maxRetries() == 3 && options != null
+                    ? options.retryMaxRetries()
+                    : annotation.maxRetries();
+            delay = annotation
+                    .delayUnit()
+                    .getDuration()
+                    .multipliedBy(annotation.delay())
+                    .toNanos();
+            jitter = annotation
+                    .jitterDelayUnit()
+                    .getDuration()
+                    .multipliedBy(annotation.jitter())
+                    .toNanos();
+            duration = annotation
+                    .durationUnit()
+                    .getDuration()
+                    .multipliedBy(annotation.maxDuration())
+                    .toNanos();
         }
-        boolean expired(long start) { return duration > 0 && System.nanoTime() - start >= duration; }
+
+        boolean expired(long start) {
+            return duration > 0 && System.nanoTime() - start >= duration;
+        }
+
         long nextDelay(Throwable failure, long start, long retry) {
             if (retries >= 0 && retry >= retries || expired(start)) return -1;
             for (Class<? extends Throwable> abort : annotation.abortOn()) if (abort.isInstance(failure)) return -1;
             boolean matches = false;
             for (Class<? extends Throwable> on : annotation.retryOn()) if (on.isInstance(failure)) matches = true;
             if (!matches) return -1;
-            long wait = Math.max(0, delay + (jitter == 0 ? 0 : ThreadLocalRandom.current().nextLong(-jitter, jitter)));
+            long wait = Math.max(
+                    0, delay + (jitter == 0 ? 0 : ThreadLocalRandom.current().nextLong(-jitter, jitter)));
             if (duration > 0 && wait >= duration - (System.nanoTime() - start)) return -1;
             return wait;
         }
@@ -150,5 +178,4 @@ public class RetryInterceptor implements MethodInterceptor {
         }
         return annotation;
     }
-
 }

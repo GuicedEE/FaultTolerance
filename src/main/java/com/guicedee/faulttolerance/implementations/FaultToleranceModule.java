@@ -20,8 +20,7 @@ public class FaultToleranceModule extends AbstractModule implements IGuiceModule
     /**
      * Creates a new fault tolerance module.
      */
-    public FaultToleranceModule() {
-    }
+    public FaultToleranceModule() {}
 
     /**
      * Configures fault tolerance interceptors for all supported annotations.
@@ -69,4 +68,3 @@ public class FaultToleranceModule extends AbstractModule implements IGuiceModule
         bindInterceptor(Matchers.annotatedWith(Asynchronous.class), Matchers.any(), asynchronousInterceptor);
     }
 }
-

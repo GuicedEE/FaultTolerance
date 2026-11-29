@@ -22,8 +22,7 @@ public class BulkheadInterceptor implements MethodInterceptor {
     /**
      * Creates a new bulkhead interceptor.
      */
-    public BulkheadInterceptor() {
-    }
+    public BulkheadInterceptor() {}
 
     /**
      * {@inheritDoc}
@@ -36,7 +35,8 @@ public class BulkheadInterceptor implements MethodInterceptor {
         }
 
         int maxConcurrent = annotation.value();
-        String key = invocation.getMethod().getDeclaringClass().getName() + "." + invocation.getMethod().getName();
+        String key = invocation.getMethod().getDeclaringClass().getName() + "."
+                + invocation.getMethod().getName();
         Semaphore semaphore = semaphores.computeIfAbsent(key, k -> new Semaphore(maxConcurrent));
 
         if (!semaphore.tryAcquire()) {
@@ -66,4 +66,3 @@ public class BulkheadInterceptor implements MethodInterceptor {
         semaphores.clear();
     }
 }
-

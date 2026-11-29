@@ -14,4 +14,3 @@ public class ComposedService {
         return "composed-fallback";
     }
 }
-

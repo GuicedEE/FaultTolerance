@@ -14,10 +14,17 @@ module com.guicedee.faulttolerance {
     exports com.guicedee.faulttolerance;
     exports com.guicedee.faulttolerance.implementations;
 
-    opens com.guicedee.faulttolerance to com.google.guice, com.guicedee.client, com.guicedee.guicedinjection;
-    opens com.guicedee.faulttolerance.implementations to com.google.guice, com.guicedee.client, com.guicedee.guicedinjection;
+    opens com.guicedee.faulttolerance to
+            com.google.guice,
+            com.guicedee.client,
+            com.guicedee.guicedinjection;
+    opens com.guicedee.faulttolerance.implementations to
+            com.google.guice,
+            com.guicedee.client,
+            com.guicedee.guicedinjection;
 
-    provides com.guicedee.client.services.lifecycle.IGuiceModule with com.guicedee.faulttolerance.implementations.FaultToleranceModule;
-    provides com.guicedee.client.services.lifecycle.IGuicePreStartup with com.guicedee.faulttolerance.implementations.FaultTolerancePreStartup;
+    provides com.guicedee.client.services.lifecycle.IGuiceModule with
+            com.guicedee.faulttolerance.implementations.FaultToleranceModule;
+    provides com.guicedee.client.services.lifecycle.IGuicePreStartup with
+            com.guicedee.faulttolerance.implementations.FaultTolerancePreStartup;
 }
-
