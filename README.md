@@ -27,7 +27,7 @@ Built on [MicroProfile Fault Tolerance](https://github.com/eclipse/microprofile-
 <summary>Gradle (Kotlin DSL)</summary>
 
 ```kotlin
-implementation("guiced.net:fault-tolerance:2.6.0")
+implementation("guiced.net:fault-tolerance:2.7.0-SNAPSHOT")
 ```
 </details>
 
