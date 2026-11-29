@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Annotation to configure Fault Tolerance for GuicedEE.
+ * Annotation to configure Fault Tolerance for Guiced.
  *
  * <p>This annotation can be placed on a configuration class to customize the global fault tolerance
  * behavior, including default retry counts, timeout values, and circuit breaker thresholds.

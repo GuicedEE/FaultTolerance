@@ -11,7 +11,7 @@ import java.util.List;
  * Pre-startup hook that discovers {@link FaultToleranceOptions} from the classpath
  * and makes the resolved options available to other fault tolerance components.
  *
- * <p>This hook runs early in the GuicedEE lifecycle (sortOrder = MIN_VALUE + 45)
+ * <p>This hook runs early in the Guiced lifecycle (sortOrder = MIN_VALUE + 45)
  * to ensure fault tolerance configuration is available before the Guice injector is created.</p>
  */
 public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerancePreStartup> {

@@ -1,4 +1,4 @@
-name: GuicedEE Microprofile Fault Tolerance
+name: Guiced Microprofile Fault Tolerance
 on:
   workflow_dispatch:
     inputs:

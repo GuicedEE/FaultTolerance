@@ -10,8 +10,8 @@
     <artifactId>fault-tolerance</artifactId>
     <packaging>jar</packaging>
     <version>2.7.0-SNAPSHOT</version>
-    <name>GuicedEE Fault Tolerance</name>
-    <description>MicroProfile Fault Tolerance for GuicedEE</description>
+    <name>Guiced Fault Tolerance</name>
+    <description>MicroProfile Fault Tolerance for Guiced</description>
     <url>https://guicedee.com</url>
     <licenses>
         <license>

@@ -1,5 +1,5 @@
 /**
- * The GuicedEE Fault Tolerance module provides MicroProfile Fault Tolerance integration via Guice AOP interceptors.
+ * The Guiced Fault Tolerance module provides MicroProfile Fault Tolerance integration via Guice AOP interceptors.
  *
  * <p>It automatically binds interceptors for {@code @Retry}, {@code @Timeout}, {@code @CircuitBreaker},
  * {@code @Bulkhead}, {@code @Fallback}, and {@code @Asynchronous} annotations when the Guice injector is created.</p>

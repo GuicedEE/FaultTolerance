@@ -15,7 +15,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Integration tests for the GuicedEE Fault Tolerance module.
+ * Integration tests for the Guiced Fault Tolerance module.
  */
 @FaultToleranceOptions
 public class FaultToleranceIntegrationTest {
