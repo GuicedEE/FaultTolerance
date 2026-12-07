@@ -27,4 +27,6 @@ module com.guicedee.faulttolerance {
             com.guicedee.faulttolerance.implementations.FaultToleranceModule;
     provides com.guicedee.client.services.lifecycle.IGuicePreStartup with
             com.guicedee.faulttolerance.implementations.FaultTolerancePreStartup;
+    provides com.guicedee.client.services.lifecycle.IGuicePreDestroy with
+            com.guicedee.faulttolerance.implementations.FaultTolerancePreStartup;
 }

@@ -2,6 +2,7 @@ package com.guicedee.faulttolerance.implementations;
 
 import com.guicedee.client.utils.Discovery;
 import com.guicedee.client.services.lifecycle.IGuicePreStartup;
+import com.guicedee.client.services.lifecycle.IGuicePreDestroy;
 import com.guicedee.faulttolerance.FaultToleranceOptions;
 import io.vertx.core.Future;
 
@@ -14,9 +15,17 @@ import java.util.List;
  * <p>This hook runs early in the Guiced lifecycle (sortOrder = MIN_VALUE + 45)
  * to ensure fault tolerance configuration is available before the Guice injector is created.</p>
  */
-public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerancePreStartup> {
+public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerancePreStartup>,
+        IGuicePreDestroy<FaultTolerancePreStartup> {
 
     private static FaultToleranceOptions options;
+
+    @Override
+    public void onDestroy() {
+        CircuitBreakerInterceptor.resetAll();
+        BulkheadInterceptor.resetAll();
+        options = null;
+    }
 
     /**
      * Creates a new fault tolerance pre-startup handler.

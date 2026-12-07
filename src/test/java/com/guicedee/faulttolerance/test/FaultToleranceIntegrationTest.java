@@ -1,6 +1,7 @@
 package com.guicedee.faulttolerance.test;
 
 import com.guicedee.client.IGuiceContext;
+import com.guicedee.client.services.IGuiceDiscovery;
 import com.guicedee.faulttolerance.FaultToleranceOptions;
 import com.guicedee.faulttolerance.implementations.CircuitBreakerInterceptor;
 import com.guicedee.faulttolerance.implementations.FaultTolerancePreStartup;
@@ -9,20 +10,70 @@ import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenExce
 import org.eclipse.microprofile.faulttolerance.exceptions.TimeoutException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.List;
 
 /**
  * Integration tests for the Guiced Fault Tolerance module.
  */
 @FaultToleranceOptions
 public class FaultToleranceIntegrationTest {
+    private static String discoveryMode;
+
+    @BeforeAll
+    static void configureDiscovery() {
+        discoveryMode = System.setProperty("GUICEDEE_DISCOVERY_MODE", "spi");
+    }
+
+    @AfterAll
+    static void cleanup() {
+        IGuiceContext.instance().destroy();
+        if (discoveryMode == null) System.clearProperty("GUICEDEE_DISCOVERY_MODE");
+        else System.setProperty("GUICEDEE_DISCOVERY_MODE", discoveryMode);
+    }
+
+    public static final class Fixture implements IGuiceDiscovery<Fixture> {
+        @Override
+        public List<Class<?>> classes() {
+            return List.of(FaultToleranceIntegrationTest.class);
+        }
+    }
 
     @BeforeEach
     void setUp() {
         CircuitBreakerInterceptor.resetAll();
+    }
+
+    @Test
+    void restartStartsWithClosedCircuitAndNewPolicy() throws Exception {
+        String key = "FT_CIRCUIT_BREAKER_FAILURE_RATIO";
+        String previous = System.setProperty(key, "0.5");
+        var context = IGuiceContext.instance();
+        try {
+            var first = context.inject().getInstance(CircuitBreakerService.class);
+            context.getLoadingFinished().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
+            for (int i = 0; i < 4; i++) {
+                Assertions.assertEquals("Service down", Assertions.assertThrows(RuntimeException.class, first::fragileMethod).getMessage());
+            }
+            Assertions.assertThrows(CircuitBreakerOpenException.class, first::fragileMethod);
+            context.destroy();
+
+            System.setProperty(key, "0.75");
+            var second = context.inject().getInstance(CircuitBreakerService.class);
+            context.getLoadingFinished().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
+            Assertions.assertNotSame(first, second);
+            Assertions.assertEquals(0.75, FaultTolerancePreStartup.getOptions().circuitBreakerFailureRatio());
+            Assertions.assertEquals("Service down", Assertions.assertThrows(RuntimeException.class, second::fragileMethod).getMessage());
+        } finally {
+            context.destroy();
+            if (previous == null) System.clearProperty(key);
+            else System.setProperty(key, previous);
+        }
     }
 
     // ===================== @Retry Tests =====================
