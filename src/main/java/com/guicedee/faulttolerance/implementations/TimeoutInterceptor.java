@@ -25,12 +25,22 @@ import java.util.concurrent.*;
  */
 public class TimeoutInterceptor implements MethodInterceptor {
 
-    private static final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private static final OwnedExecutor EXECUTOR = new OwnedExecutor();
 
     /**
      * Creates a new timeout interceptor.
      */
     public TimeoutInterceptor() {}
+
+    /**
+     * Interrupts in-flight synchronous timeout workers and waits a bounded time for them to finish. The next
+     * timed call after a reset starts a fresh executor.
+     *
+     * @return {@code true} when no worker was still running at the end of the wait
+     */
+    public static boolean shutdownExecutor() {
+        return EXECUTOR.drain(5, TimeUnit.SECONDS);
+    }
 
     /**
      * {@inheritDoc}
@@ -69,7 +79,7 @@ public class TimeoutInterceptor implements MethodInterceptor {
             return stage;
         }
 
-        Future<Object> future = executor.submit(() -> {
+        Future<Object> future = EXECUTOR.get().submit(() -> {
             try {
                 return invocation.proceed();
             } catch (Throwable t) {

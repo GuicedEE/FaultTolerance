@@ -7,8 +7,7 @@ import org.eclipse.microprofile.faulttolerance.Asynchronous;
 import java.lang.reflect.Method;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Future;
 
 /**
@@ -19,12 +18,22 @@ import java.util.concurrent.Future;
  */
 public class AsynchronousInterceptor implements MethodInterceptor {
 
-    private static final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private static final OwnedExecutor EXECUTOR = new OwnedExecutor();
 
     /**
      * Creates a new asynchronous interceptor.
      */
     public AsynchronousInterceptor() {}
+
+    /**
+     * Interrupts in-flight asynchronous workers and waits a bounded time for them to finish. The next
+     * asynchronous call after a reset starts a fresh executor.
+     *
+     * @return {@code true} when no worker was still running at the end of the wait
+     */
+    public static boolean shutdownExecutor() {
+        return EXECUTOR.drain(5, TimeUnit.SECONDS);
+    }
 
     /**
      * {@inheritDoc}
@@ -48,7 +57,7 @@ public class AsynchronousInterceptor implements MethodInterceptor {
                                     throw new java.util.concurrent.CompletionException(t);
                                 }
                             },
-                            executor)
+                            EXECUTOR.get())
                     .thenCompose(result -> {
                         if (result instanceof CompletionStage<?> cs) {
                             return (CompletionStage<Object>) cs;
@@ -58,7 +67,7 @@ public class AsynchronousInterceptor implements MethodInterceptor {
         }
 
         if (Future.class.isAssignableFrom(returnType)) {
-            return executor.submit(() -> {
+            return EXECUTOR.get().submit(() -> {
                 try {
                     Object result = invocation.proceed();
                     if (result instanceof Future<?> f) {
@@ -83,7 +92,7 @@ public class AsynchronousInterceptor implements MethodInterceptor {
                         throw new java.util.concurrent.CompletionException(t);
                     }
                 },
-                executor);
+                EXECUTOR.get());
     }
 
     private Asynchronous getAnnotation(MethodInvocation invocation) {

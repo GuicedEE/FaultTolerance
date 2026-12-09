@@ -24,6 +24,8 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
     public void onDestroy() {
         CircuitBreakerInterceptor.resetAll();
         BulkheadInterceptor.resetAll();
+        TimeoutInterceptor.shutdownExecutor();
+        AsynchronousInterceptor.shutdownExecutor();
         options = null;
     }
 
