@@ -7,9 +7,8 @@ import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
 
 import java.lang.reflect.Method;
+import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Guice method interceptor for MicroProfile {@link CircuitBreaker}-annotated methods.
@@ -20,7 +19,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class CircuitBreakerInterceptor implements MethodInterceptor {
 
-    private static final ConcurrentHashMap<String, CircuitBreakerState> states = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Method, CircuitBreakerState> states = new ConcurrentHashMap<>();
 
     /**
      * Creates a new circuit breaker interceptor.
@@ -37,9 +36,9 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
             return invocation.proceed();
         }
 
-        String key = invocation.getMethod().getDeclaringClass().getName() + "."
-                + invocation.getMethod().getName();
-        CircuitBreakerState state = states.computeIfAbsent(key, k -> new CircuitBreakerState());
+        Method method = invocation.getMethod();
+        CircuitBreakerState state = states.computeIfAbsent(
+                method, ignored -> new CircuitBreakerState(annotation.requestVolumeThreshold()));
 
         double failureRatio = annotation.failureRatio();
         FaultToleranceOptions options = FaultTolerancePreStartup.getOptions();
@@ -47,62 +46,21 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
             failureRatio = options.circuitBreakerFailureRatio();
         }
 
-        int requestVolumeThreshold = annotation.requestVolumeThreshold();
-        long delayMs = annotation.delay() * annotation.delayUnit().getDuration().toMillis();
+        Duration delay = annotation.delayUnit().getDuration().multipliedBy(annotation.delay());
+        long generation = state.enter(method, delay);
         int successThreshold = annotation.successThreshold();
-        Class<? extends Throwable>[] failOn = annotation.failOn();
-        Class<? extends Throwable>[] skipOn = annotation.skipOn();
 
-        // Check if circuit is OPEN
-        if (state.isOpen()) {
-            if (System.currentTimeMillis() - state.openedAt.get() >= delayMs) {
-                // Transition to HALF_OPEN
-                state.setHalfOpen();
-            } else {
-                throw new CircuitBreakerOpenException("Circuit breaker is open for " + key);
-            }
-        }
-
+        Object result;
         try {
-            Object result = invocation.proceed();
-
-            if (state.isHalfOpen()) {
-                int successes = state.halfOpenSuccesses.incrementAndGet();
-                if (successes >= successThreshold) {
-                    state.close();
-                }
-            } else {
-                state.recordSuccess();
-            }
-
-            return result;
-        } catch (Throwable t) {
-            // Check skipOn first
-            if (isInstanceOf(t, skipOn)) {
-                state.recordSuccess();
-                throw t;
-            }
-
-            // Check failOn
-            if (isInstanceOf(t, failOn)) {
-                if (state.isHalfOpen()) {
-                    state.open();
-                    throw t;
-                }
-
-                state.recordFailure();
-
-                // Check if we should trip the circuit
-                if (state.totalCalls.get() >= requestVolumeThreshold) {
-                    double currentRatio = (double) state.failures.get() / state.totalCalls.get();
-                    if (currentRatio >= failureRatio) {
-                        state.open();
-                    }
-                }
-            }
-
-            throw t;
+            result = invocation.proceed();
+        } catch (Throwable failure) {
+            boolean countsAsFailure = !isInstanceOf(failure, annotation.skipOn())
+                    && isInstanceOf(failure, annotation.failOn());
+            state.record(generation, countsAsFailure, failureRatio, successThreshold);
+            throw failure;
         }
+        state.record(generation, false, failureRatio, successThreshold);
+        return result;
     }
 
     private CircuitBreaker getAnnotation(MethodInvocation invocation) {
@@ -140,45 +98,70 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
             HALF_OPEN
         }
 
-        volatile State state = State.CLOSED;
-        final AtomicInteger totalCalls = new AtomicInteger(0);
-        final AtomicInteger failures = new AtomicInteger(0);
-        final AtomicLong openedAt = new AtomicLong(0);
-        final AtomicInteger halfOpenSuccesses = new AtomicInteger(0);
+        private final boolean[] outcomes;
+        private State state = State.CLOSED;
+        private long generation;
+        private long openedAt;
+        private int nextOutcome;
+        private int recorded;
+        private int failures;
+        private int halfOpenSuccesses;
 
-        boolean isOpen() {
-            return state == State.OPEN;
+        CircuitBreakerState(int requestVolumeThreshold) {
+            outcomes = new boolean[requestVolumeThreshold];
         }
 
-        boolean isHalfOpen() {
-            return state == State.HALF_OPEN;
+        synchronized long enter(Method method, Duration delay) {
+            if (state == State.OPEN) {
+                if (Duration.ofNanos(System.nanoTime() - openedAt).compareTo(delay) < 0) {
+                    throw new CircuitBreakerOpenException("Circuit breaker is open for " + method);
+                }
+                state = State.HALF_OPEN;
+                generation++;
+            }
+            return generation;
         }
 
-        void open() {
+        synchronized void record(long invocationGeneration, boolean failed, double failureRatio,
+                int successThreshold) {
+            // Calls still running after a state transition belong to the previous state.
+            if (invocationGeneration != generation) {
+                return;
+            }
+
+            if (state == State.HALF_OPEN) {
+                if (failed) {
+                    open();
+                } else if (++halfOpenSuccesses >= successThreshold) {
+                    state = State.CLOSED;
+                    generation++;
+                    nextOutcome = 0;
+                    recorded = 0;
+                    failures = 0;
+                }
+                return;
+            }
+
+            if (recorded < outcomes.length) {
+                recorded++;
+            } else if (outcomes[nextOutcome]) {
+                failures--;
+            }
+            outcomes[nextOutcome] = failed;
+            nextOutcome = (nextOutcome + 1) % outcomes.length;
+            if (failed) {
+                failures++;
+            }
+            if (recorded == outcomes.length && (double) failures / recorded >= failureRatio) {
+                open();
+            }
+        }
+
+        private void open() {
+            openedAt = System.nanoTime();
+            halfOpenSuccesses = 0;
             state = State.OPEN;
-            openedAt.set(System.currentTimeMillis());
-            halfOpenSuccesses.set(0);
-        }
-
-        void close() {
-            state = State.CLOSED;
-            totalCalls.set(0);
-            failures.set(0);
-            halfOpenSuccesses.set(0);
-        }
-
-        void setHalfOpen() {
-            state = State.HALF_OPEN;
-            halfOpenSuccesses.set(0);
-        }
-
-        void recordSuccess() {
-            totalCalls.incrementAndGet();
-        }
-
-        void recordFailure() {
-            totalCalls.incrementAndGet();
-            failures.incrementAndGet();
+            generation++;
         }
     }
 }
