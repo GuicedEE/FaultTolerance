@@ -199,6 +199,26 @@ public class FaultToleranceIntegrationTest {
     }
 
     @Test
+    void asynchronousFutureReturnsTheInnerResult() throws Exception {
+        IGuiceContext.instance().inject();
+        AsyncService service = IGuiceContext.get(AsyncService.class);
+
+        Assertions.assertEquals("future-result", service.completedFuture().get(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void asynchronousStagePreservesFailureBeforeStageCreation() {
+        IGuiceContext.instance().inject();
+        AsyncService service = IGuiceContext.get(AsyncService.class);
+        var original = new IllegalStateException("original");
+
+        var result = service.failBeforeReturningStage(original).toCompletableFuture();
+
+        var failure = Assertions.assertThrows(ExecutionException.class, () -> result.get(5, TimeUnit.SECONDS));
+        Assertions.assertSame(original, failure.getCause());
+    }
+
+    @Test
     void asynchronousFutureRestoresWorkerInterrupt() {
         IGuiceContext.instance().inject();
         AsyncService service = IGuiceContext.get(AsyncService.class);

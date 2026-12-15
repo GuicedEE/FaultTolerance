@@ -84,6 +84,14 @@ public class ReactiveRetryTest {
             calls.incrementAndGet();
             throw new IllegalArgumentException("original");
         }
+
+        @Retry(maxRetries = 1, delay = 1, jitter = 0)
+        public String delayedSync() {
+            if (calls.incrementAndGet() == 1) {
+                throw new IllegalStateException("first attempt");
+            }
+            return "ok";
+        }
     }
 
     Service service() {
@@ -140,6 +148,14 @@ public class ReactiveRetryTest {
         s.calls.set(0);
         assertEquals("ok", s.throwsBeforeReturn().await().atMost(Duration.ofSeconds(3)));
         assertEquals(3, s.calls.get());
+    }
+
+    @Test
+    void synchronousRetryReturnsTheSecondAttemptAfterAPositiveDelay() {
+        Service service = service();
+
+        assertEquals("ok", service.delayedSync());
+        assertEquals(2, service.calls.get());
     }
 
     @Test

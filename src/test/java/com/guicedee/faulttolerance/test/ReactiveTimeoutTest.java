@@ -82,6 +82,26 @@ public class ReactiveTimeoutTest {
             return "ok";
         }
 
+        @Timeout(0)
+        public String zeroTimeout() {
+            throw new AssertionError("Invalid timeout must be rejected before invocation");
+        }
+
+        @Timeout(-1)
+        public String negativeTimeout() {
+            throw new AssertionError("Invalid timeout must be rejected before invocation");
+        }
+
+        @Timeout(5000)
+        public String synchronousFailure(Throwable failure) throws Throwable {
+            throw failure;
+        }
+
+        @Timeout(5000)
+        public CompletionStage<String> missingStage() {
+            return null;
+        }
+
         @Timeout(100)
         public String synchronous() throws InterruptedException {
             try {
@@ -259,5 +279,30 @@ public class ReactiveTimeoutTest {
         assertEquals("ok", service.nanos());
         assertThrows(TimeoutException.class, service::synchronous);
         assertTrue(service.interrupted.await(3, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void rejectsNonPositiveTimeoutsBeforeInvocation() {
+        Service service = service();
+        assertThrows(IllegalArgumentException.class, service::zeroTimeout);
+        assertThrows(IllegalArgumentException.class, service::negativeTimeout);
+    }
+
+    @Test
+    void synchronousTimeoutPreservesTheOriginalExceptionAndError() {
+        Service service = service();
+        var error = new AssertionError("original error");
+
+        assertSame(service.original,
+                assertThrows(IllegalStateException.class, () -> service.synchronousFailure(service.original)));
+        assertSame(error, assertThrows(AssertionError.class, () -> service.synchronousFailure(error)));
+    }
+
+    @Test
+    void nullStageCompletesWithAnInvalidReturnValueFailure() {
+        var result = service().missingStage().toCompletableFuture();
+
+        var failure = assertThrows(ExecutionException.class, () -> result.get(3, TimeUnit.SECONDS));
+        assertInstanceOf(IllegalStateException.class, failure.getCause());
     }
 }
