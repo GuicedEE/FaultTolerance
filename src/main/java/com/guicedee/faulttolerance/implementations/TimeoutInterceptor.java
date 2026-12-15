@@ -28,11 +28,6 @@ public class TimeoutInterceptor implements MethodInterceptor {
     private static final OwnedExecutor EXECUTOR = new OwnedExecutor();
 
     /**
-     * Creates a new timeout interceptor.
-     */
-    public TimeoutInterceptor() {}
-
-    /**
      * Interrupts in-flight synchronous timeout workers and waits a bounded time for them to finish. The next
      * timed call after a reset starts a fresh executor.
      *
@@ -52,33 +47,46 @@ public class TimeoutInterceptor implements MethodInterceptor {
             return invocation.proceed();
         }
 
+        Duration timeout = resolveTimeout(annotation);
+        Class<?> type = invocation.getMethod().getReturnType();
+        if (type == Uni.class || type == CompletionStage.class || type == CompletableFuture.class
+                || type == io.vertx.core.Future.class) {
+            return invokeReactive(invocation, timeout, type);
+        }
+        return invokeSynchronous(invocation, timeout);
+    }
+
+    private static Duration resolveTimeout(Timeout annotation) {
         long value = annotation.value();
         ChronoUnit unit = annotation.unit();
-
         FaultToleranceOptions options = FaultTolerancePreStartup.getOptions();
         if (value == 1000 && unit == ChronoUnit.MILLIS && options != null) {
             value = options.timeoutValue();
         }
 
         Duration timeout = unit.getDuration().multipliedBy(value);
-        if (timeout.isZero() || timeout.isNegative()) throw new IllegalArgumentException("@Timeout must be positive");
-
-        Class<?> type = invocation.getMethod().getReturnType();
-        if (type == Uni.class
-                || type == CompletionStage.class
-                || type == CompletableFuture.class
-                || type == io.vertx.core.Future.class) {
-            Context context = Vertx.currentContext();
-            Uni<Object> result = Uni.createFrom().deferred(() -> timedInvocation(invocation, timeout));
-            if (type == Uni.class) return result;
-            CompletableFuture<Object> stage = result.subscribeAsCompletionStage();
-            if (type == io.vertx.core.Future.class)
-                return context == null
-                        ? io.vertx.core.Future.fromCompletionStage(stage)
-                        : io.vertx.core.Future.fromCompletionStage(stage, context);
-            return stage;
+        if (timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("@Timeout must be positive");
         }
+        return timeout;
+    }
 
+    private Object invokeReactive(MethodInvocation invocation, Duration timeout, Class<?> type) {
+        Context context = Vertx.currentContext();
+        Uni<Object> result = Uni.createFrom().deferred(() -> timedInvocation(invocation, timeout));
+        if (type == Uni.class) {
+            return result;
+        }
+        CompletableFuture<Object> stage = result.subscribeAsCompletionStage();
+        if (type == io.vertx.core.Future.class) {
+            return context == null
+                    ? io.vertx.core.Future.fromCompletionStage(stage)
+                    : io.vertx.core.Future.fromCompletionStage(stage, context);
+        }
+        return stage;
+    }
+
+    private Object invokeSynchronous(MethodInvocation invocation, Duration timeout) throws Throwable {
         Future<Object> future = EXECUTOR.get().submit(() -> {
             try {
                 return invocation.proceed();

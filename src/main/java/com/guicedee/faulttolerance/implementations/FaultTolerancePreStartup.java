@@ -18,7 +18,7 @@ import java.util.List;
 public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerancePreStartup>,
         IGuicePreDestroy<FaultTolerancePreStartup> {
 
-    private static FaultToleranceOptions options;
+    private static volatile FaultToleranceOptions options;
 
     @Override
     public void onDestroy() {
@@ -26,13 +26,12 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
         BulkheadInterceptor.resetAll();
         TimeoutInterceptor.shutdownExecutor();
         AsynchronousInterceptor.shutdownExecutor();
-        options = null;
+        setOptions(null);
     }
 
-    /**
-     * Creates a new fault tolerance pre-startup handler.
-     */
-    public FaultTolerancePreStartup() {}
+    private static void setOptions(FaultToleranceOptions resolved) {
+        options = resolved;
+    }
 
     /**
      * Scans for {@link FaultToleranceOptions} annotations and initializes the configuration.
@@ -44,7 +43,7 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
         var annotations = Discovery.annotations(FaultToleranceOptions.class);
         if (!annotations.isEmpty()) {
             FaultToleranceOptions annotation = annotations.getFirst();
-            options = new FaultToleranceOptions() {
+            setOptions(new FaultToleranceOptions() {
                 @Override
                 public Class<? extends java.lang.annotation.Annotation> annotationType() {
                     return FaultToleranceOptions.class;
@@ -74,7 +73,7 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
                             "FT_CIRCUIT_BREAKER_FAILURE_RATIO",
                             String.valueOf(annotation.circuitBreakerFailureRatio())));
                 }
-            };
+            });
         }
         return List.of(Future.succeededFuture(true));
     }
@@ -97,8 +96,9 @@ public class FaultTolerancePreStartup implements IGuicePreStartup<FaultTolerance
      * @return true if fault tolerance is enabled
      */
     public static boolean isEnabled() {
-        if (options != null) {
-            return options.enabled();
+        FaultToleranceOptions resolved = getOptions();
+        if (resolved != null) {
+            return resolved.enabled();
         }
         return Boolean.parseBoolean(
                 com.guicedee.client.Environment.getSystemPropertyOrEnvironment("FT_ENABLED", "true"));

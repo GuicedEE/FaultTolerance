@@ -47,8 +47,7 @@ public class ReactiveRetryTest {
 
         @Retry(maxRetries = 2, delay = 200, maxDuration = 50, jitter = 0)
         public Uni<String> deadline() {
-            calls.incrementAndGet();
-            return Uni.createFrom().failure(new IllegalStateException());
+            return failAndCount();
         }
 
         @Retry(maxRetries = 2, delay = 0, jitter = 0)
@@ -72,6 +71,10 @@ public class ReactiveRetryTest {
 
         @Retry(maxRetries = 2, delay = 1000, jitter = 0)
         public Uni<String> cancel() {
+            return failAndCount();
+        }
+
+        private Uni<String> failAndCount() {
             calls.incrementAndGet();
             return Uni.createFrom().failure(new IllegalStateException());
         }

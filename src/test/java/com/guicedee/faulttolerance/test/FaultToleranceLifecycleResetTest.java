@@ -41,6 +41,7 @@ class FaultToleranceLifecycleResetTest {
 
     @AfterEach
     void restore() {
+        LifecycleResetService.slowRelease.countDown();
         LifecycleResetService.bulkheadRelease.countDown();
         IGuiceContext.instance().destroy();
         if (previousEnabled == null) System.clearProperty(ENABLED);
@@ -129,7 +130,14 @@ class FaultToleranceLifecycleResetTest {
         System.setProperty(ENABLED, "false");
         var second = start();
         assertFalse(FaultTolerancePreStartup.isEnabled());
-        assertEquals("finished", second.slowButFinishes(), "no @Timeout interceptor in B");
+        // An already-interrupted caller can only reach the method directly when interception is disabled.
+        Thread.currentThread().interrupt();
+        try {
+            assertThrows(InterruptedException.class, second::slowButFinishes);
+            assertFalse(Thread.currentThread().isInterrupted(), "the method's latch clears the caller's interrupt");
+        } finally {
+            Thread.interrupted();
+        }
 
         IGuiceContext.instance().destroy();
         System.clearProperty(ENABLED);

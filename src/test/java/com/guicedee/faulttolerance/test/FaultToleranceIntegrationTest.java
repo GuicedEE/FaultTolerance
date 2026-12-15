@@ -15,7 +15,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 
 /**
@@ -104,7 +104,11 @@ public class FaultToleranceIntegrationTest {
         IGuiceContext.instance().inject();
         TimeoutService service = IGuiceContext.get(TimeoutService.class);
 
-        Assertions.assertThrows(TimeoutException.class, service::slowMethod);
+        try {
+            Assertions.assertThrows(TimeoutException.class, service::slowMethod);
+        } finally {
+            service.releaseSlowMethod();
+        }
     }
 
     @Test
@@ -173,10 +177,8 @@ public class FaultToleranceIntegrationTest {
 
         // Cause enough failures to trip the circuit (requestVolumeThreshold=4, failureRatio=0.5)
         for (int i = 0; i < 4; i++) {
-            try {
-                service.fragileMethod();
-            } catch (RuntimeException ignored) {
-            }
+            var failure = Assertions.assertThrows(RuntimeException.class, service::fragileMethod);
+            Assertions.assertEquals("Service down", failure.getMessage());
         }
 
         // Next call should get CircuitBreakerOpenException
@@ -194,6 +196,18 @@ public class FaultToleranceIntegrationTest {
         Assertions.assertNotNull(future);
         String result = future.get(5, TimeUnit.SECONDS);
         Assertions.assertEquals("async-result", result);
+    }
+
+    @Test
+    void asynchronousFutureRestoresWorkerInterrupt() {
+        IGuiceContext.instance().inject();
+        AsyncService service = IGuiceContext.get(AsyncService.class);
+        var worker = new AtomicReference<Thread>();
+        Future<String> result = service.interruptedFuture(worker);
+
+        var failure = Assertions.assertThrows(ExecutionException.class, () -> result.get(5, TimeUnit.SECONDS));
+        Assertions.assertInstanceOf(InterruptedException.class, failure.getCause());
+        Assertions.assertTrue(worker.get().isInterrupted(), "Future.get clears the interrupt before it throws");
     }
 
     // ===================== Composition Tests =====================

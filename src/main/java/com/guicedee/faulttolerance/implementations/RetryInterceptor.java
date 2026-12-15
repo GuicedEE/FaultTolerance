@@ -30,11 +30,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public class RetryInterceptor implements MethodInterceptor {
 
     /**
-     * Creates a new retry interceptor.
-     */
-    public RetryInterceptor() {}
-
-    /**
      * {@inheritDoc}
      */
     @Override
@@ -45,21 +40,29 @@ public class RetryInterceptor implements MethodInterceptor {
         }
 
         Class<?> type = invocation.getMethod().getReturnType();
-        boolean async = type == Uni.class
-                || type == CompletionStage.class
-                || type == CompletableFuture.class
-                || type == Future.class;
         Policy policy = new Policy(annotation);
-        if (async) {
-            Context context = Vertx.currentContext();
-            Uni<Object> result =
-                    Uni.createFrom().deferred(() -> retryAsync(invocation, policy, Vertx.currentContext()));
-            if (type == Uni.class) return result;
-            var stage = result.subscribeAsCompletionStage();
-            if (type == Future.class)
-                return context == null ? Future.fromCompletionStage(stage) : Future.fromCompletionStage(stage, context);
-            return stage;
+        if (type == Uni.class || type == CompletionStage.class || type == CompletableFuture.class
+                || type == Future.class) {
+            return invokeReactive(invocation, policy, type);
         }
+        return invokeSynchronous(invocation, policy);
+    }
+
+    private Object invokeReactive(MethodInvocation invocation, Policy policy, Class<?> type) {
+        Context context = Vertx.currentContext();
+        Uni<Object> result =
+                Uni.createFrom().deferred(() -> retryAsync(invocation, policy, Vertx.currentContext()));
+        if (type == Uni.class) {
+            return result;
+        }
+        var stage = result.subscribeAsCompletionStage();
+        if (type == Future.class) {
+            return context == null ? Future.fromCompletionStage(stage) : Future.fromCompletionStage(stage, context);
+        }
+        return stage;
+    }
+
+    private Object invokeSynchronous(MethodInvocation invocation, Policy policy) throws Throwable {
         // A synchronous signature must preserve its synchronous contract. Never wait on an event loop.
         long start = System.nanoTime();
         for (long retry = 0; ; retry++) {
@@ -73,18 +76,22 @@ public class RetryInterceptor implements MethodInterceptor {
                             "Synchronous @Retry cannot retry on an event loop; return Uni, Future or CompletionStage",
                             failure);
                 }
-                if (delay > 0) {
-                    Uni.createFrom()
-                            .voidItem()
-                            .onItem()
-                            .delayIt()
-                            .by(Duration.ofNanos(delay))
-                            .await()
-                            .indefinitely();
-                    if (policy.expired(start)) throw failure;
+                if (delay > 0 && waitPastDeadline(delay, policy, start)) {
+                    throw failure;
                 }
             }
         }
+    }
+
+    private static boolean waitPastDeadline(long delay, Policy policy, long start) {
+        Uni.createFrom()
+                .voidItem()
+                .onItem()
+                .delayIt()
+                .by(Duration.ofNanos(delay))
+                .await()
+                .indefinitely();
+        return policy.expired(start);
     }
 
     private Uni<Object> retryAsync(MethodInvocation invocation, Policy policy, Context context) {
@@ -128,7 +135,10 @@ public class RetryInterceptor implements MethodInterceptor {
 
     private static final class Policy {
         final Retry annotation;
-        final long retries, delay, jitter, duration;
+        final long retries;
+        final long delay;
+        final long jitter;
+        final long duration;
 
         Policy(Retry annotation) {
             this.annotation = annotation;

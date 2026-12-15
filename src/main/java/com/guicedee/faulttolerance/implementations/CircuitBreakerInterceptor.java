@@ -22,11 +22,6 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
     private static final ConcurrentHashMap<Method, CircuitBreakerState> states = new ConcurrentHashMap<>();
 
     /**
-     * Creates a new circuit breaker interceptor.
-     */
-    public CircuitBreakerInterceptor() {}
-
-    /**
      * {@inheritDoc}
      */
     @Override
@@ -56,10 +51,10 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
         } catch (Throwable failure) {
             boolean countsAsFailure = !isInstanceOf(failure, annotation.skipOn())
                     && isInstanceOf(failure, annotation.failOn());
-            state.record(generation, countsAsFailure, failureRatio, successThreshold);
+            state.recordOutcome(generation, countsAsFailure, failureRatio, successThreshold);
             throw failure;
         }
-        state.record(generation, false, failureRatio, successThreshold);
+        state.recordOutcome(generation, false, failureRatio, successThreshold);
         return result;
     }
 
@@ -122,7 +117,7 @@ public class CircuitBreakerInterceptor implements MethodInterceptor {
             return generation;
         }
 
-        synchronized void record(long invocationGeneration, boolean failed, double failureRatio,
+        synchronized void recordOutcome(long invocationGeneration, boolean failed, double failureRatio,
                 int successThreshold) {
             // Calls still running after a state transition belong to the previous state.
             if (invocationGeneration != generation) {

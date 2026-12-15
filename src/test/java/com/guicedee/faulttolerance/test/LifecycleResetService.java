@@ -18,6 +18,9 @@ public class LifecycleResetService {
     public static final AtomicBoolean asyncWorkerInterrupted = new AtomicBoolean();
     public static volatile CountDownLatch timeoutEntered = new CountDownLatch(1);
     public static volatile CountDownLatch asyncEntered = new CountDownLatch(1);
+    private static final CountDownLatch blockedUntilInterrupted = new CountDownLatch(1);
+
+    public static volatile CountDownLatch slowRelease = new CountDownLatch(1);
     public static volatile CountDownLatch bulkheadEntered = new CountDownLatch(1);
     public static volatile CountDownLatch bulkheadRelease = new CountDownLatch(1);
 
@@ -26,6 +29,7 @@ public class LifecycleResetService {
         asyncWorkerInterrupted.set(false);
         timeoutEntered = new CountDownLatch(1);
         asyncEntered = new CountDownLatch(1);
+        slowRelease = new CountDownLatch(1);
         bulkheadEntered = new CountDownLatch(1);
         bulkheadRelease = new CountDownLatch(1);
     }
@@ -34,7 +38,7 @@ public class LifecycleResetService {
     public String blockedTimeoutWorker() throws Exception {
         timeoutEntered.countDown();
         try {
-            Thread.sleep(60_000);
+            blockedUntilInterrupted.await(30, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             timeoutWorkerInterrupted.set(true);
             throw e;
@@ -46,7 +50,7 @@ public class LifecycleResetService {
     public CompletableFuture<String> blockedAsyncWorker() {
         asyncEntered.countDown();
         try {
-            Thread.sleep(60_000);
+            blockedUntilInterrupted.await(30, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             asyncWorkerInterrupted.set(true);
             Thread.currentThread().interrupt();
@@ -56,7 +60,7 @@ public class LifecycleResetService {
 
     @Timeout(value = 100, unit = ChronoUnit.MILLIS)
     public String slowButFinishes() throws InterruptedException {
-        Thread.sleep(500);
+        slowRelease.await(10, TimeUnit.SECONDS);
         return "finished";
     }
 

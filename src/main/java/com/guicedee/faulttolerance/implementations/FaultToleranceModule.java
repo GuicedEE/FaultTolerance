@@ -18,11 +18,6 @@ import org.eclipse.microprofile.faulttolerance.*;
 public class FaultToleranceModule extends AbstractModule implements IGuiceModule<FaultToleranceModule> {
 
     /**
-     * Creates a new fault tolerance module.
-     */
-    public FaultToleranceModule() {}
-
-    /**
      * Configures fault tolerance interceptors for all supported annotations.
      */
     @Override

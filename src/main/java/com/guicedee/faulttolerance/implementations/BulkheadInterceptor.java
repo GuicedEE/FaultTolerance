@@ -20,11 +20,6 @@ public class BulkheadInterceptor implements MethodInterceptor {
     private static final ConcurrentHashMap<String, Semaphore> semaphores = new ConcurrentHashMap<>();
 
     /**
-     * Creates a new bulkhead interceptor.
-     */
-    public BulkheadInterceptor() {}
-
-    /**
      * {@inheritDoc}
      */
     @Override

@@ -17,11 +17,6 @@ import java.lang.reflect.Method;
 public class FallbackInterceptor implements MethodInterceptor {
 
     /**
-     * Creates a new fallback interceptor.
-     */
-    public FallbackInterceptor() {}
-
-    /**
      * {@inheritDoc}
      */
     @Override
