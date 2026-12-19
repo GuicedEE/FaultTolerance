@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 open module guiced.faulttolerance.test {
     requires transitive com.guicedee.faulttolerance;
     requires org.junit.jupiter.api;

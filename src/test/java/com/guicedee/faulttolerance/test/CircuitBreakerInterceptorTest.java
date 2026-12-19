@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package com.guicedee.faulttolerance.test;
 
 import com.guicedee.faulttolerance.implementations.CircuitBreakerInterceptor;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /**
  * The Guiced Fault Tolerance module provides MicroProfile Fault Tolerance integration via Guice AOP interceptors.
  *
